@@ -6,8 +6,8 @@
 <title>Leitometro</title>
 <meta name="theme-color" content="#161c34">
 <link rel="icon" href="favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png">
-<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -59,13 +59,12 @@ h1{margin:0;line-height:0}h1 img{width:clamp(220px,40vw,400px);height:auto;filte
 <header class="top">
  <div class="wrap">
   <div class="head">
-   <div><h1><img src="img/logo.png" alt="Leitometro" width="900" height="486"></h1><p class="sub" id="subt">Carregando…</p></div>
+   <div><h1><img src="logo.png" alt="Leitometro" width="900" height="486"></h1><p class="sub" id="subt">Carregando…</p></div>
    <div class="bt"><button class="btn" id="addBtn" hidden>+ Filme</button><button class="btn ghost" id="cfgBtn" hidden>Configurar</button><button class="btn ghost" id="lockBtn" hidden>Entrar</button></div>
   </div>
   <div class="stats" id="stats"></div>
   <div class="bars" id="bars"></div>
-  <div class="legend" id="legend"></div>
-  <div class="note" id="note"></div>
+    <div class="note" id="note"></div>
  </div>
 </header>
 
@@ -367,7 +366,6 @@ function renderTop(){
   leg=`Quantos filmes de ${st.ano} receberam cada nota. Toque numa nota para filtrar.`;
  }
  $("bars").innerHTML=items.map(it=>`<button class="bar" data-k="${it.k}" aria-pressed="${it.on}" aria-label="${esc(it.aria)}"><em>${it.c||""}</em><span class="c" style="height:${Math.max(it.h*100,2)}%"><i style="height:${it.fill==null?0:it.fill*10}%"></i></span><small>${esc(it.lab)}</small></button>`).join("");
- $("legend").textContent=leg;
  $("ano").innerHTML=`<option value="">Todos os anos</option>`+ys.map(y=>`<option${String(y)===st.ano?" selected":""}>${y}</option>`).join("");
  renderNote();
 }
