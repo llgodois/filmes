@@ -210,6 +210,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
   <div class="acts">
    <button type="button" class="lnk" id="cfgClear" style="margin-right:auto">Apagar dados baixados</button>
    <button type="button" class="btn ghost" id="cfgAll">Buscar notas de todos</button>
+   <button type="button" class="btn ghost" id="cfgBake">Salvar capas e notas no GitHub</button>
    <button type="button" class="btn ghost" id="cfgClose">Fechar</button>
    <button type="submit" class="btn">Salvar</button>
   </div>
@@ -272,6 +273,9 @@ const st={...DEF,gen:new Set(),sort:(LS.get("fx-pref")||{}).sort||"data-desc"};
 const fid=f=>f.a+"-"+f.o;
 const ckey=f=>{const fix=LS.get("fxfix:"+fid(f));return "fxm:"+(fix||f.tmdb||"")+"|"+(f.q||f.t)+"|"+(f.y||"")+"|"+f.a};
 const M=f=>meta[fid(f)];
+const sig=f=>(f.tmdb||"")+"|"+(f.q||f.t)+"|"+(f.y||"")+"|"+f.a;
+const emb=f=>!LS.get("fxfix:"+fid(f))&&f.x&&f.x.k===sig(f)?f.x:null;
+function useEmb(){films.forEach(f=>{const x=emb(f);if(!x)return;if(!meta[fid(f)])meta[fid(f)]=x;if(x.id&&f.r&&!omdb[x.id])omdb[x.id]=f.r})}
 const O=f=>{const m=M(f);return m&&m.id?omdb[m.id]:null};
 const avg=a=>{const v=a.filter(f=>typeof f.n==="number");return v.length?v.reduce((s,f)=>s+f.n,0)/v.length:null};
 const gnames=f=>{const m=M(f);return m&&m.g?m.g.map(id=>genresMap[id]).filter(Boolean):[]};
@@ -433,7 +437,7 @@ let enriching=false;
 async function enrich(){
  if(!keys.t||enriching)return;enriching=true;
  try{await loadGenres()}catch(e){enriching=false;if(e.message==="chave")$("note").textContent="A chave do TMDB não funcionou. Confira em Configurar.";return}
- const todo=films.filter(f=>{const c=LS.get(ckey(f));if(c){meta[fid(f)]=c;return false}return true});
+ const todo=films.filter(f=>{const c=LS.get(ckey(f))||emb(f);if(c){meta[fid(f)]=c;return false}return true});
  total=films.length;done=total-todo.length;renderNote();
  let i=0;
  const worker=async()=>{while(i<todo.length){const f=todo[i++];try{const m=await match(f);meta[fid(f)]=m;LS.set(ckey(f),m)}catch(e){if(e.message==="chave")i=todo.length}done++;if(done%10===0||done===total){renderNote();soon()}}};
@@ -500,7 +504,7 @@ async function ghSave(mut,msg){
   const{sha,data}=await ghGet(true);
   const next=mut(data);
   const r=await fetch(ghUrl(),{method:"PUT",headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+keys.gt,"Content-Type":"application/json"},body:JSON.stringify({message:msg,content:b64e(toJson(next)),sha})});
-  if(r.ok){films=next.filter(ok);return}
+  if(r.ok){films=next.filter(ok);useEmb();return}
   if(r.status===401||r.status===403)throw new Error("token");
   if(r.status!==409&&r.status!==422)throw new Error("gh "+r.status);
  }
@@ -658,6 +662,20 @@ $("cfgForm").addEventListener("submit",async e=>{
 $("cfgClear").addEventListener("click",()=>{Object.keys(localStorage).forEach(k=>{if(/^fx(m|o|fix):|^fx-genres/.test(k))LS.del(k)});meta={};omdb={};genresMap={};$("cfgMsg").textContent="Dados apagados. Toque em Salvar para buscar tudo de novo.";render()});
 $("cfgAll").addEventListener("click",()=>{if(!keys.o){$("cfgMsg").textContent="Coloque e salve a chave do OMDb primeiro.";return}omdbBlocked=false;films.forEach(wantOmdb);$("cfgMsg").textContent=`Buscando notas de ${oq.length+oRunning} filmes em segundo plano. Pode fechar.`});
 
+$("cfgBake").addEventListener("click",async()=>{
+ if(!canEdit()){$("cfgMsg").textContent="Coloque e salve o token do GitHub primeiro.";return}
+ const by={};films.forEach(f=>by[fid(f)]=f);
+ let np=0,nr=0,ch=0;$("cfgMsg").textContent="Salvando no GitHub…";
+ try{await ghSave(data=>data.map(x=>{
+   const f=by[fid(x)];if(!f||sig(f)!==sig(x)||LS.get("fxfix:"+fid(x)))return x;
+   const m=meta[fid(x)];if(!m)return x;
+   const y={...x,x:{k:sig(x),...m}};if(m.p)np++;
+   const o=m.id?omdb[m.id]:null;if(o&&(o.imdb!=null||o.rt!=null||o.iid)){y.r=o;nr++}
+   if(JSON.stringify(y)!==JSON.stringify(x))ch++;return y}),"Salvar capas e notas");
+  $("cfgMsg").textContent=`Pronto: ${np} capas e ${nr} notas gravadas no arquivo (${ch} filmes atualizados). Os outros aparelhos já abrem com tudo.`+(nr<films.length?" Os filmes ainda sem nota entram quando você tocar de novo, depois de buscar as notas.":"");
+ }catch(err){$("cfgMsg").textContent=ghErr(err)}
+});
+
 /* ---------- início ---------- */
 async function load(){
  if(keys.gu&&keys.gr){try{const{data}=await ghGet(!!keys.gt);return data}catch(e){}}
@@ -674,6 +692,7 @@ Promise.all([load(),loadConfig()]).then(([d])=>{
  if(!keys.o&&remote.omdb)keys.o=remote.omdb;
  films=d.filter(ok);
  films.forEach(f=>{const c=LS.get(ckey(f));if(c)meta[fid(f)]=c});
+ useEmb();
  $("welcome").hidden=!!keys.t;gate();
  render();enrich();
 }).catch(()=>{$("subt").textContent="Não consegui abrir o filmes.json.";});
