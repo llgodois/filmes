@@ -26,6 +26,8 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 a{color:var(--lnk)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.vx{color:var(--lnk);font-weight:700}
+.vw{margin:4px 0 8px;padding-left:18px;font-size:14px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -277,6 +279,11 @@ const sig=f=>(f.tmdb||"")+"|"+(f.q||f.t)+"|"+(f.y||"")+"|"+f.a;
 const emb=f=>!LS.get("fxfix:"+fid(f))&&f.x&&f.x.k===sig(f)?f.x:null;
 function useEmb(){films.forEach(f=>{const x=emb(f);if(!x)return;if(!meta[fid(f)])meta[fid(f)]=x;if(x.id&&f.r&&!omdb[x.id])omdb[x.id]=f.r})}
 const O=f=>{const m=M(f);return m&&m.id?omdb[m.id]:null};
+const gk=f=>{const m=M(f);return m&&m.id?"t"+m.id:"n"+norm(f.q||f.t)+"|"+(f.y||"")};
+const dkey=f=>f.a*100000+(f.m||0)*1000+f.o;
+const viewsOf=f=>{const k=gk(f);return films.filter(x=>gk(x)===k).sort((x,y)=>dkey(x)-dkey(y))};
+let VC=new Map();
+const uniq=a=>new Set(a.map(gk)).size;
 const avg=a=>{const v=a.filter(f=>typeof f.n==="number");return v.length?v.reduce((s,f)=>s+f.n,0)/v.length:null};
 const gnames=f=>{const m=M(f);return m&&m.g?m.g.map(id=>genresMap[id]).filter(Boolean):[]};
 const lanc=f=>(M(f)||{}).yr||f.y||null;
@@ -353,8 +360,8 @@ function renderTop(){
  const pool=st.ano?films.filter(f=>String(f.a)===st.ano):films;
  const rated=pool.filter(f=>f.n!=null);
  const imdbs=pool.map(f=>(O(f)||{}).imdb).filter(v=>v!=null);
- $("subt").textContent=st.ano?`Tudo o que assisti em ${st.ano}.`:ys.length?`${films.length} filmes, de ${ys[ys.length-1]} a ${ys[0]}.`:"Nenhum filme ainda.";
- $("stats").innerHTML=[[pool.length,"filmes"],[fmt(avg(pool)),"minha nota média"],[rated.filter(f=>f.n>=9).length,"notas 9 ou mais"],[imdbs.length?fmt(imdbs.reduce((s,v)=>s+v,0)/imdbs.length):"–","média IMDb"]].map(([b,s])=>`<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+ const U=uniq(films);$("subt").textContent=st.ano?`Tudo o que assisti em ${st.ano}.`:ys.length?`${U} filmes${U<films.length?` (${films.length} sessões, contando os que revi)`:""}, de ${ys[ys.length-1]} a ${ys[0]}.`:"Nenhum filme ainda.";
+ $("stats").innerHTML=[[uniq(pool),"filmes"],[fmt(avg(pool)),"minha nota média"],[rated.filter(f=>f.n>=9).length,"notas 9 ou mais"],[imdbs.length?fmt(imdbs.reduce((s,v)=>s+v,0)/imdbs.length):"–","média IMDb"]].map(([b,s])=>`<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
  let items,leg;
  if(!st.ano){
   const asc=ys.slice().reverse(),mx=Math.max(1,...asc.map(y=>films.filter(f=>f.a===y).length));
@@ -385,13 +392,15 @@ function card(f){
  const m=M(f)||{},o=O(f)||{},n=f.n!=null;
  const poster=m.p?`<img src="${IMG}w342${esc(m.p)}" alt="" loading="lazy">`:`<span class="ph">${esc(f.t)}</span>`;
  const sc=(o.imdb!=null?`<span class="s i">IMDb ${fmt(o.imdb)}</span>`:"")+(o.rt!=null?`<span class="s r">RT ${o.rt}%</span>`:"");
- return `<button class="tk" data-id="${esc(fid(f))}"><span class="ps">${poster}<span class="me" style="background:${col(f.n)}">${n?esc(fmt(f.n)):"–"}</span></span><span class="b"><h3>${esc(f.t)}</h3><span class="m">${f.m?MES[f.m-1]+"/":""}${f.a}${lanc(f)?" · "+esc(lanc(f)):""}</span><span class="sc">${sc}</span></span></button>`;
+ return `<button class="tk" data-id="${esc(fid(f))}"><span class="ps">${poster}<span class="me" style="background:${col(f.n)}">${n?esc(fmt(f.n)):"–"}</span></span><span class="b"><h3>${esc(f.t)}</h3><span class="m">${f.m?MES[f.m-1]+"/":""}${f.a}${lanc(f)?" · "+esc(lanc(f)):""}${(VC.get(gk(f))||1)>1?` · <b class="vx">vi ${VC.get(gk(f))}×</b>`:""}</span><span class="sc">${sc}</span></span></button>`;
 }
 let cur=[];
 function renderList(reset){
  if(reset)shown=60;
- cur=sorted(filtered());
- const c=$("count");if(c)c.textContent=`${cur.length} filmes · média ${fmt(avg(cur))}`;
+ VC=new Map();films.forEach(f=>{const k=gk(f);VC.set(k,(VC.get(k)||0)+1)});
+ const all=sorted(filtered()),seen=new Set();
+ cur=all.filter(f=>{const k=gk(f);if(seen.has(k))return false;seen.add(k);return true});
+ const c=$("count");if(c)c.textContent=`${cur.length} filmes · média ${fmt(avg(all))}`;
  if(!films.length){$("list").innerHTML="";return}
  if(!cur.length){$("list").innerHTML=`<p class="empty">Nenhum filme com esses filtros.</p>`;return}
  $("list").innerHTML=`<div class="grid">${cur.slice(0,shown).map(card).join("")}</div>`;
@@ -584,8 +593,8 @@ function openDet(f){
  const m=M(f)||{},o=O(f)||{},g=gnames(f);
  $("detBody").innerHTML=`<div class="det"><div>${m.p?`<img src="${IMG}w342${esc(m.p)}" alt="">`:`<div class="ps"><span class="ph">${esc(f.t)}</span></div>`}</div><div>
  <h2>${esc(f.t)}</h2>${m.ot&&norm(m.ot)!==norm(f.t)?`<p class="kv">Original: <b>${esc(m.ot)}</b></p>`:""}
- <p class="kv">Minha nota: <b>${f.n!=null?fmt(f.n):"sem nota"}</b></p>
- <p class="kv">Vi em: <b>${f.m?MESL[f.m-1]+" de ":""}${f.a}</b></p>
+ ${(()=>{const v=viewsOf(f);if(v.length<2)return `<p class="kv">Minha nota: <b>${f.n!=null?fmt(f.n):"sem nota"}</b></p>\n <p class="kv">Vi em: <b>${f.m?MESL[f.m-1]+" de ":""}${f.a}</b></p>`;
+  return `<p class="kv">Vi <b>${v.length} vezes</b>:</p><ul class="vw">${v.map(x=>`<li>${x.m?MESL[x.m-1]+" de ":""}${x.a} · nota <b>${x.n!=null?fmt(x.n):"–"}</b></li>`).join("")}</ul>`})()}
  ${lanc(f)?`<p class="kv">Lançamento: <b>${esc(lanc(f))}</b></p>`:""}
  ${g.length?`<p class="kv">Gêneros: <b>${esc(g.join(", "))}</b></p>`:""}
  <p class="kv">${o.imdb!=null?`IMDb <b>${fmt(o.imdb)}</b> · `:""}${o.rt!=null?`Rotten <b>${o.rt}%</b> · `:""}${m.vc?`TMDB <b>${fmt(m.v)}</b>`:""}</p>
