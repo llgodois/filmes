@@ -55,7 +55,7 @@ h1{margin:0;font-size:clamp(40px,7vw,64px);line-height:1;font-weight:900}
  <div class="wrap">
   <div class="head">
    <div><h1>Meu diário de filmes</h1><p class="sub" id="subt">Carregando…</p></div>
-   <div class="bt"><button class="btn" id="addBtn" hidden>+ Filme</button><button class="btn ghost" id="cfgBtn">Configurar</button></div>
+   <div class="bt"><button class="btn" id="addBtn" hidden>+ Filme</button><button class="btn ghost" id="cfgBtn" hidden>Configurar</button><button class="btn ghost" id="lockBtn" hidden>Entrar</button></div>
   </div>
   <div class="stats" id="stats"></div>
   <div class="bars" id="bars"></div>
@@ -199,6 +199,10 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
    <label class="fld">Repositório<input class="inp" id="gR" autocomplete="off" spellcheck="false"></label>
   </div>
   <label class="fld">Token do GitHub<input class="inp" id="gT" type="password" autocomplete="off" spellcheck="false"></label>
+  <hr>
+  <label class="fld"><span id="pwLab">Senha para acessar Configurar e + Filme</span><input class="inp" id="pw" type="password" autocomplete="new-password" placeholder="Deixe vazio para manter a atual"></label>
+  <p class="small">A senha (embaralhada) e as chaves do TMDB/OMDb ficam salvas no repositório, para o site funcionar em qualquer aparelho. Precisa do token do GitHub.</p>
+  <div class="acts" style="margin-top:0"><button type="button" class="lnk" id="logout" hidden>Sair (bloquear neste aparelho)</button></div>
   <div class="acts">
    <button type="button" class="lnk" id="cfgClear" style="margin-right:auto">Apagar dados baixados</button>
    <button type="button" class="btn ghost" id="cfgAll">Buscar notas de todos</button>
@@ -210,6 +214,15 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 </dialog>
 
 <dialog id="det"><div class="dlg" id="detBody"></div></dialog>
+
+<dialog id="lock">
+ <form class="dlg" id="lockForm" method="dialog">
+  <h2>Entrar</h2>
+  <label class="fld">Senha<input class="inp" id="lockPw" type="password" autocomplete="current-password"></label>
+  <p class="err" id="lockErr"></p>
+  <div class="acts"><button type="button" class="btn ghost" id="lockCancel">Cancelar</button><button type="submit" class="btn">Entrar</button></div>
+ </form>
+</dialog>
 
 <dialog id="edt">
  <form class="dlg" id="edtForm" method="dialog">
@@ -448,13 +461,37 @@ function pumpO(){
 /* ---------- GitHub (gravar) ---------- */
 const b64e=s=>btoa(unescape(encodeURIComponent(s)));
 const b64d=s=>decodeURIComponent(escape(atob(s.replace(/\s/g,""))));
-const ghUrl=()=>`https://api.github.com/repos/${encodeURIComponent(keys.gu)}/${encodeURIComponent(keys.gr)}/contents/filmes.json`;
+const ghUrl=(file="filmes.json")=>`https://api.github.com/repos/${encodeURIComponent(keys.gu)}/${encodeURIComponent(keys.gr)}/contents/${file}`;
 const toJson=a=>"[\n"+a.map(e=>JSON.stringify(e)).join(",\n")+"\n]\n";
-async function ghGet(auth){
- const r=await fetch(ghUrl()+"?t="+Date.now(),{headers:{Accept:"application/vnd.github+json",...(auth&&keys.gt?{Authorization:"Bearer "+keys.gt}:{})},cache:"no-store"});
+async function ghGet(auth,file){
+ const r=await fetch(ghUrl(file)+"?t="+Date.now(),{headers:{Accept:"application/vnd.github+json",...(auth&&keys.gt?{Authorization:"Bearer "+keys.gt}:{})},cache:"no-store"});
+ if(r.status===404)return{sha:null,data:null};
  if(!r.ok)throw new Error("gh "+r.status);
  const j=await r.json();return{sha:j.sha,data:JSON.parse(b64d(j.content))};
 }
+async function ghPutConfig(obj){
+ const{sha}=await ghGet(true,"config.json");
+ const r=await fetch(ghUrl("config.json"),{method:"PUT",headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+keys.gt,"Content-Type":"application/json"},body:JSON.stringify({message:"Configuração do site",content:b64e(JSON.stringify(obj,null,1)+"\n"),...(sha?{sha}:{})})});
+ if(r.status===401||r.status===403)throw new Error("token");
+ if(!r.ok)throw new Error("gh "+r.status);
+}
+
+/* ---------- senha ---------- */
+let remote={};
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+const locked=()=>!!remote.senha&&LS.get("fx-unlock")!==remote.senha;
+function gate(){
+ const L=locked();
+ $("lockBtn").hidden=!L;$("cfgBtn").hidden=L;$("addBtn").hidden=L||!canEdit();
+ $("welcomeBtn").hidden=L;
+}
+$("lockBtn").addEventListener("click",()=>{$("lockPw").value="";$("lockErr").textContent="";$("lock").showModal();$("lockPw").focus()});
+$("lockCancel").addEventListener("click",()=>$("lock").close());
+$("lockForm").addEventListener("submit",async e=>{e.preventDefault();
+ const h=await sha((remote.sal||"")+$("lockPw").value);
+ if(h!==remote.senha){$("lockErr").textContent="Senha errada.";return}
+ LS.set("fx-unlock",h);$("lock").close();gate();renderList(false);
+});
 async function ghSave(mut,msg){
  for(let t=0;t<3;t++){
   const{sha,data}=await ghGet(true);
@@ -547,14 +584,14 @@ function openDet(f){
  <p class="kv">${o.imdb!=null?`IMDb <b>${fmt(o.imdb)}</b> · `:""}${o.rt!=null?`Rotten <b>${o.rt}%</b> · `:""}${m.vc?`TMDB <b>${fmt(m.v)}</b>`:""}</p>
  <p class="kv">${m.id?`<a href="https://www.themoviedb.org/movie/${encodeURIComponent(m.id)}" target="_blank" rel="noopener">TMDB</a>`:""}${o.iid&&/^tt\d+$/.test(o.iid)?` · <a href="https://www.imdb.com/title/${o.iid}/" target="_blank" rel="noopener">IMDb</a>`:""}</p>
  </div></div>
- ${keys.t?`<details style="margin-top:12px"><summary class="small">${m.nf?"Filme não encontrado. Buscar o certo":"Pôster ou filme errado?"}</summary>
+ ${keys.t&&!locked()?`<details style="margin-top:12px"><summary class="small">${m.nf?"Filme não encontrado. Buscar o certo":"Pôster ou filme errado?"}</summary>
  <div class="frow" style="margin:8px 0 0"><input class="inp" id="fixQ" value="${esc(f.q||f.t)}" aria-label="Buscar filme"><button class="btn" id="fixGo">Buscar</button></div>
  <div class="res" id="fixRes"></div></details>`:""}
- <div class="acts">${canEdit()?`<button class="btn ghost" id="detEdit" style="margin-right:auto">Editar nota e dados</button>`:""}<button class="btn ghost" id="detClose">Fechar</button></div>`;
+ <div class="acts">${canEdit()&&!locked()?`<button class="btn ghost" id="detEdit" style="margin-right:auto">Editar nota e dados</button>`:""}<button class="btn ghost" id="detClose">Fechar</button></div>`;
  $("det").showModal();
  $("detClose").onclick=()=>$("det").close();
  if($("detEdit"))$("detEdit").onclick=()=>openEdit(f);
- if(!keys.t)return;
+ if(!keys.t||locked())return;
  const go=async()=>{const q=$("fixQ").value.trim();if(!q)return;$("fixRes").innerHTML=`<p class="small">Buscando…</p>`;
   try{const r=await tm("/search/movie",{query:q});const rs=(r.results||[]).slice(0,8);
    $("fixRes").innerHTML=rs.length?rs.map(x=>`<button class="ri" data-tid="${esc(x.id)}">${x.poster_path?`<img src="${IMG}w92${esc(x.poster_path)}" alt="">`:`<span class="ph"></span>`}<span><b>${esc(x.title)}</b><br><span class="small">${esc((x.release_date||"").slice(0,4))} · ${esc(x.original_title)}</span></span></button>`).join(""):`<p class="small">Nada encontrado. Tente o título em inglês.</p>`;
@@ -592,7 +629,8 @@ $("fMode").addEventListener("click",e=>{const b=e.target.closest("button");if(!b
 $("fGen").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const g=b.dataset.g;st.gen.has(g)?st.gen.delete(g):st.gen.add(g);upd()});
 $("list").addEventListener("click",e=>{const b=e.target.closest(".tk");if(!b)return;const f=films.find(x=>fid(x)===b.dataset.id);if(f)openDet(f)});
 $("addBtn").addEventListener("click",()=>openEdit(null));
-const openCfg=()=>{$("kT").value=keys.t;$("kO").value=keys.o;$("gU").value=keys.gu;$("gR").value=keys.gr;$("gT").value=keys.gt;$("cfgMsg").textContent="";$("cfg").showModal()};
+const openCfg=()=>{if(locked())return;$("kT").value=keys.t;$("kO").value=keys.o;$("gU").value=keys.gu;$("gR").value=keys.gr;$("gT").value=keys.gt;$("pw").value="";$("pwLab").textContent=remote.senha?"Trocar a senha":"Criar senha para acessar Configurar e + Filme";$("logout").hidden=!remote.senha;$("cfgMsg").textContent="";$("cfg").showModal()};
+$("logout").addEventListener("click",()=>{LS.del("fx-unlock");$("cfg").close();gate();});
 $("cfgBtn").addEventListener("click",openCfg);$("welcomeBtn").addEventListener("click",openCfg);
 $("cfgClose").addEventListener("click",()=>$("cfg").close());
 $("cfgForm").addEventListener("submit",async e=>{
@@ -600,8 +638,17 @@ $("cfgForm").addEventListener("submit",async e=>{
  const ko=$("kO").value.trim(),m=ko.match(/apikey=([A-Za-z0-9]+)/);
  Object.assign(keys,{t:$("kT").value.trim(),o:m?m[1]:ko,gu:$("gU").value.trim(),gr:$("gR").value.trim(),gt:$("gT").value.trim()});
  LS.set("fx-kt",keys.t);LS.set("fx-ko",keys.o);LS.set("fx-gu",keys.gu);LS.set("fx-gr",keys.gr);LS.set("fx-gt",keys.gt);
- omdbBlocked=false;$("welcome").hidden=!!keys.t;$("addBtn").hidden=!canEdit();
- if(keys.gt){$("cfgMsg").textContent="Testando o token do GitHub…";try{await ghGet(true);$("cfgMsg").textContent="Tudo certo. Já dá para adicionar e editar filmes."}catch(err){$("cfgMsg").textContent="O GitHub não aceitou: confira usuário, repositório e token.";}}
+ omdbBlocked=false;$("welcome").hidden=!!keys.t;gate();
+ const pw=$("pw").value;
+ if(pw&&!keys.gt){$("cfgMsg").textContent="Para criar a senha, coloque o token do GitHub.";return}
+ if(keys.gt){$("cfgMsg").textContent="Testando o token do GitHub…";
+  try{await ghGet(true);
+   let msg="Tudo certo. Já dá para adicionar e editar filmes.";
+   const next={...remote,tmdb:keys.t||remote.tmdb||"",omdb:keys.o||remote.omdb||""};
+   if(pw){next.sal=[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,"0")).join("");next.senha=await sha(next.sal+pw)}
+   if(JSON.stringify(next)!==JSON.stringify(remote)){await ghPutConfig(next);remote=next;if(pw){LS.set("fx-unlock",next.senha);msg="Senha salva. Neste aparelho você já está liberado; nos outros, toque em Entrar."}}
+   $("cfgMsg").textContent=msg;gate();
+  }catch(err){$("cfgMsg").textContent="O GitHub não aceitou: confira usuário, repositório e token (Contents: Read and write).";}}
  else $("cfg").close();
  enrich();observeCards();pumpO();
 });
@@ -613,10 +660,18 @@ async function load(){
  if(keys.gu&&keys.gr){try{const{data}=await ghGet(!!keys.gt);return data}catch(e){}}
  const r=await fetch("filmes.json",{cache:"no-cache"});if(!r.ok)throw 0;return r.json();
 }
-load().then(d=>{
+async function loadConfig(){
+ try{
+  if(keys.gu&&keys.gr){const{data}=await ghGet(!!keys.gt,"config.json");if(data){remote=data;return}}
+  const r=await fetch("config.json",{cache:"no-cache"});if(r.ok)remote=await r.json();
+ }catch(e){}
+}
+Promise.all([load(),loadConfig()]).then(([d])=>{
+ if(!keys.t&&remote.tmdb)keys.t=remote.tmdb;
+ if(!keys.o&&remote.omdb)keys.o=remote.omdb;
  films=d.filter(ok);
  films.forEach(f=>{const c=LS.get(ckey(f));if(c)meta[fid(f)]=c});
- $("welcome").hidden=!!keys.t;$("addBtn").hidden=!canEdit();
+ $("welcome").hidden=!!keys.t;gate();
  render();enrich();
 }).catch(()=>{$("subt").textContent="Não consegui abrir o filmes.json.";});
 }
