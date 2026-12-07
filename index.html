@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meu Diário de Filmes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: caderno pessoal de cinéfilo, rápido de consultar.
+   IDEA: marquise de cinema; cada filme é um ingresso com o pôster.
+   PICTURE: barras por ano (ou por mês) sobre o veludo, depois a parede de pôsteres.
+   COLOUR and TYPE: veludo vinho, branco, turquesa neon; Big Shoulders Display + Inter.
+   LAYOUT: letreiro com números, filtros fixos, grade de pôsteres. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120a0c);--ink:light-dark(#1d1416,#f3eced);--mute:light-dark(#6d5f62,#a8999c);--line:light-dark(#eadfe1,#2c1d21);--card:light-dark(#fff,#1b1013);--vel:light-dark(#5c0a1e,#3a0613);--acc:#19b3a6;--soft:light-dark(#f6eef0,#21141a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Big Shoulders Display",Impact,sans-serif}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+a{color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--vel);color:#fff;position:relative;overflow:hidden;padding:clamp(22px,4vw,52px) max(5vw,16px)}
+.top::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 2px,transparent 2px 26px);pointer-events:none}
+.wrap{max-width:1240px;margin:0 auto;position:relative}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+h1{margin:0;font-size:clamp(40px,7vw,64px);line-height:1;font-weight:900}
+.sub{margin:6px 0 0;color:#f2d6dc;font-size:15px}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--acc);color:#04211e;font-weight:700}
+.btn.ghost{background:transparent;color:inherit;border:1.5px solid currentColor}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:20px}
+.stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font-family:"Big Shoulders Display",sans-serif;font-size:clamp(26px,4vw,40px);line-height:1}
+.stat span{font-size:13px;color:#f2d6dc}
+.bars{display:grid;gap:6px;margin-top:20px;height:160px;align-items:end;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.bar{display:flex;flex-direction:column;align-items:center;justify-content:end;height:100%;gap:4px;background:none;border:0;padding:0;color:#fff}
+.bar .c{width:100%;max-width:52px;background:rgba(255,255,255,.22);border-radius:6px 6px 2px 2px;position:relative;min-height:3px}
+.bar .c i{position:absolute;inset:auto 0 0 0;background:var(--acc);border-radius:inherit}
+.bar small{font-size:12px;color:#f2d6dc}.bar em{font-style:normal;font-size:13px;font-weight:700}
+.bar[aria-pressed=true] .c{outline:2px solid #fff}
+.legend{font-size:13px;color:#f2d6dc;margin-top:10px}
+.note{margin-top:14px;font-size:14px;color:#f2d6dc}
+.note b{color:#fff}
+.prog{height:4px;background:rgba(255,255,255,.15);border-radius:4px;margin-top:8px;overflow:hidden}.prog i{display:block;height:100%;background:var(--acc);width:0}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.bars{height:120px;gap:3px}.bar small,.bar em{font-size:11px}}
+</style>
+<header class="top">
+ <div class="wrap">
+  <div class="head">
+   <div><h1>Meu diário de filmes</h1><p class="sub" id="subt">Carregando…</p></div>
+   <button class="btn ghost" id="cfgBtn">Configurar</button>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="bars" id="bars"></div>
+  <div class="legend" id="legend"></div>
+  <div class="note" id="note"></div>
+ </div>
+</header>
+
+<style>
+.filters{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.frow{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.frow+.frow{margin-top:8px}
+.inp,.sel{min-height:44px;border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px;font-size:16px}
+.inp{flex:1 1 200px}
+.chips{display:flex;gap:6px;overflow-x:auto;flex:1 1 100%;padding-bottom:2px}
+.chip{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-size:14px}
+.chip[aria-pressed=true]{background:var(--vel);color:#fff;border-color:var(--vel)}
+.rng{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.rng input{width:110px;accent-color:var(--acc)}.rng b{color:var(--ink);min-width:2.2em}
+.count{font-size:14px;color:var(--mute);margin-left:auto}
+.lnk{background:none;border:0;color:var(--acc);font-weight:600;min-height:44px;padding:0 6px}
+.more{display:none}.filters.open .more{display:flex}
+@media(min-width:900px){.more{display:flex}.tgl{display:none}}
+</style>
+<nav class="filters" id="filters" aria-label="Filtros">
+ <div class="frow">
+  <input class="inp" id="q" type="search" placeholder="Buscar título…" aria-label="Buscar título">
+  <select class="sel" id="ano" aria-label="Ano em que assisti"></select>
+  <select class="sel" id="sort" aria-label="Ordenar">
+   <option value="data-desc">Mais recentes</option>
+   <option value="data-asc">Mais antigos</option>
+   <option value="n-desc">Minha nota ↓</option>
+   <option value="n-asc">Minha nota ↑</option>
+   <option value="imdb-desc">Nota IMDb ↓</option>
+   <option value="rt-desc">Rotten Tomatoes ↓</option>
+   <option value="tmdb-desc">Nota TMDB ↓</option>
+   <option value="diff-desc">Gostei mais que o IMDb</option>
+   <option value="diff-asc">Gostei menos que o IMDb</option>
+   <option value="lanc-desc">Lançamento (novo → antigo)</option>
+   <option value="lanc-asc">Lançamento (antigo → novo)</option>
+   <option value="titulo">Título (A–Z)</option>
+  </select>
+  <button class="lnk tgl" id="tgl" aria-expanded="false">Mais filtros</button>
+ </div>
+ <div class="frow more">
+  <label class="rng">Minha nota de <b id="minV">0</b><input id="min" type="range" min="0" max="10" step="0.5" value="0"></label>
+  <label class="rng">até <b id="maxV">10</b><input id="max" type="range" min="0" max="10" step="0.5" value="10"></label>
+  <select class="sel" id="rated" aria-label="Com ou sem nota"><option value="">Com e sem nota</option><option value="1">Só com nota</option><option value="0">Só sem nota</option></select>
+  <button class="lnk" id="clear">Limpar filtros</button>
+  <span class="count" id="count"></span>
+ </div>
+ <div class="frow more"><div class="chips" id="gen" aria-label="Gêneros"></div></div>
+</nav>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:16px max(5vw,16px) 64px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+@media(max-width:420px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.tk{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;text-align:left;padding:0;width:100%}
+.ps{position:relative;aspect-ratio:2/3;background:var(--soft);display:grid;place-items:center;overflow:hidden}
+.ps img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ps .ph{font-family:"Big Shoulders Display",sans-serif;font-size:22px;padding:12px;text-align:center;color:var(--mute);line-height:1.1}
+.me{position:absolute;top:8px;left:8px;min-width:40px;height:32px;padding:0 8px;border-radius:8px;display:grid;place-items:center;font-family:"Big Shoulders Display",sans-serif;font-weight:900;font-size:20px;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.tk .b{padding:8px 10px 10px}
+.tk h3{margin:0;font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tk .m{font-size:12px;color:var(--mute);margin-top:3px}
+.sc{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.s{font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--soft);white-space:nowrap}
+.s.i{background:#f5c518;color:#000}.s.r{background:#fa320a;color:#fff}.s.t{background:#0d253f;color:#90cea1}
+.empty{padding:40px 0;text-align:center;color:var(--mute)}
+.sent{height:1px}
+.welcome{background:var(--soft);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.welcome p{margin:0 0 10px}
+</style>
+<main>
+ <div class="welcome" id="welcome" hidden>
+  <p><b>Falta só a chave do TMDB</b> para aparecerem os pôsteres e gêneros. A do OMDb (opcional) traz as notas do IMDb e do Rotten Tomatoes.</p>
+  <button class="btn" id="welcomeBtn">Colocar as chaves</button>
+ </div>
+ <div id="list"></div>
+ <div class="sent" id="sent"></div>
+</main>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:90vh;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(20,5,10,.6)}
+.dlg{padding:20px}
+.dlg h2{margin:0 0 6px;font-size:30px;line-height:1.05}
+.fld{display:grid;gap:4px;margin-bottom:12px;font-size:14px;color:var(--mute)}
+.fld .inp{width:100%}
+.acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px}
+.acts .btn.ghost{color:var(--ink)}
+.det{display:grid;grid-template-columns:140px 1fr;gap:16px}
+.det img{width:100%;border-radius:10px}
+.det .ps{border-radius:10px}
+@media(max-width:480px){.det{grid-template-columns:100px 1fr}}
+.kv{font-size:14px;color:var(--mute);margin:4px 0}
+.kv b{color:var(--ink)}
+.res{display:grid;gap:8px;margin-top:10px}
+.ri{display:grid;grid-template-columns:46px 1fr;gap:10px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--card);text-align:left;width:100%}
+.ri img,.ri span.ph{width:46px;height:69px;object-fit:cover;border-radius:6px;background:var(--soft);display:block}
+.small{font-size:13px;color:var(--mute)}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+</style>
+<dialog id="cfg">
+ <form class="dlg" id="cfgForm" method="dialog">
+  <h2>Configurar</h2>
+  <p class="small">As chaves ficam salvas só neste navegador (não vão para o GitHub). Em outro celular ou computador, cole de novo.</p>
+  <label class="fld">Chave do TMDB (API Key ou Token de leitura)<input class="inp" id="kT" autocomplete="off" spellcheck="false"></label>
+  <p class="small">Pegue em <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org/settings/api</a> (precisa estar logado).</p>
+  <label class="fld">Chave do OMDb (opcional, para IMDb e Rotten Tomatoes)<input class="inp" id="kO" autocomplete="off" spellcheck="false"></label>
+  <p class="small">Plano grátis em <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com/apikey.aspx</a> — 1.000 consultas por dia. As notas são buscadas aos poucos, conforme os filmes aparecem na tela, e ficam guardadas.</p>
+  <div class="acts">
+   <button type="button" class="lnk" id="cfgClear">Apagar dados baixados</button>
+   <button type="button" class="btn ghost" id="cfgAll">Buscar notas de todos</button>
+   <button type="button" class="btn ghost" id="cfgClose">Fechar</button>
+   <button type="submit" class="btn">Salvar</button>
+  </div>
+  <p class="small" id="cfgMsg"></p>
+ </form>
+</dialog>
+
+<dialog id="det">
+ <div class="dlg" id="detBody"></div>
+</dialog>
+
+<script>
+{
+const MES=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+const MESL=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const IMG="https://image.tmdb.org/t/p/";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>n==null||isNaN(n)?"–":(Math.round(n*10)/10).toLocaleString("pt-BR",{maximumFractionDigits:1});
+const col=n=>n==null?"#8a7b7e":`hsl(${Math.round(n*14)},62%,${n>=5?36:44}%)`;
+const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const LS={get(k){try{const v=localStorage.getItem(k);return v==null?null:JSON.parse(v)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+let films=[],meta={},omdb={},genresMap=LS.get("fx-genres")||{},keys={t:LS.get("fx-kt")||"",o:LS.get("fx-ko")||""};
+let omdbBlocked=false,shown=60,done=0,total=0;
+const st={q:"",ano:"",mes:0,gen:new Set(),min:0,max:10,rated:"",sort:"data-desc"};
+const pref=LS.get("fx-pref")||{};if(pref.sort)st.sort=pref.sort;
+const savePref=()=>LS.set("fx-pref",{sort:st.sort});
+
+const fid=f=>f.a+"-"+f.o;
+const ckey=f=>{const fix=LS.get("fxfix:"+fid(f));return "fxm:"+(fix||f.tmdb||"")+"|"+(f.q||f.t)+"|"+(f.y||"")+"|"+f.a};
+const M=f=>meta[fid(f)];
+const O=f=>{const m=M(f);return m&&m.id?omdb[m.id]:null};
+const avg=a=>{const v=a.filter(f=>typeof f.n==="number");return v.length?v.reduce((s,f)=>s+f.n,0)/v.length:null};
+const gnames=f=>{const m=M(f);return m&&m.g?m.g.map(id=>genresMap[id]).filter(Boolean):[]};
+
+/* ---------- filtros e ordenação ---------- */
+function filtered(){
+ const q=norm(st.q);
+ return films.filter(f=>{
+  if(st.ano&&String(f.a)!==st.ano)return false;
+  if(st.mes&&f.m!==st.mes)return false;
+  if(st.rated==="1"&&f.n==null)return false;
+  if(st.rated==="0"&&f.n!=null)return false;
+  if(st.min>0||st.max<10){if(f.n==null||f.n<st.min||f.n>st.max)return false}
+  if(st.gen.size){const g=gnames(f);if(![...st.gen].every(x=>g.includes(x)))return false}
+  if(q){const m=M(f)||{};if(!norm(f.t+" "+(f.q||"")+" "+(m.t||"")+" "+(m.ot||"")).includes(q))return false}
+  return true;
+ });
+}
+function val(f,k){
+ const m=M(f)||{},o=O(f)||{};
+ if(k==="imdb")return o.imdb;if(k==="rt")return o.rt;if(k==="tmdb")return m.vc>20?m.v:null;
+ if(k==="lanc")return m.yr||f.y;if(k==="n")return f.n;
+ if(k==="diff")return f.n!=null&&o.imdb!=null?f.n-o.imdb:null;
+}
+function sorted(a){
+ const k=st.sort,d=f=>f.a*100000+(f.m||0)*1000+f.o;
+ if(k==="data-desc")return a.slice().sort((x,y)=>d(y)-d(x));
+ if(k==="data-asc")return a.slice().sort((x,y)=>d(x)-d(y));
+ if(k==="titulo")return a.slice().sort((x,y)=>x.t.localeCompare(y.t,"pt"));
+ const [f,dir]=k.split("-");const s=dir==="asc"?1:-1;
+ return a.slice().sort((x,y)=>{const vx=val(x,f),vy=val(y,f);if(vx==null&&vy==null)return d(y)-d(x);if(vx==null)return 1;if(vy==null)return -1;return (vx-vy)*s||d(y)-d(x)});
+}
+
+/* ---------- topo ---------- */
+function renderTop(){
+ const ys=[...new Set(films.map(f=>f.a))].sort((a,b)=>b-a);
+ const pool=st.ano?films.filter(f=>String(f.a)===st.ano):films;
+ const rated=pool.filter(f=>f.n!=null);
+ const imdbs=pool.map(f=>(O(f)||{}).imdb).filter(v=>v!=null);
+ $("subt").textContent=st.ano?`Tudo o que assisti em ${st.ano}.`:`${films.length} filmes, de ${ys[ys.length-1]} a ${ys[0]}.`;
+ $("stats").innerHTML=[[pool.length,"filmes"],[fmt(avg(pool)),"minha nota média"],[rated.filter(f=>f.n>=9).length,"notas 9 ou mais"],[imdbs.length?fmt(imdbs.reduce((s,v)=>s+v,0)/imdbs.length):"–","média IMDb"]].map(([b,s])=>`<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+ let items,leg;
+ if(!st.ano){
+  const asc=ys.slice().reverse();const mx=Math.max(1,...asc.map(y=>films.filter(f=>f.a===y).length));
+  items=asc.map(y=>{const a=films.filter(f=>f.a===y);return {k:"y"+y,lab:String(y),c:a.length,h:a.length/mx,fill:avg(a),on:false,aria:`${y}: ${a.length} filmes, média ${fmt(avg(a))}`}});
+  leg="Altura: filmes por ano · parte turquesa: sua nota média. Toque num ano para filtrar.";
+ }else if(pool.some(f=>f.m)){
+  const per=MES.map((m,i)=>pool.filter(f=>f.m===i+1));const mx=Math.max(1,...per.map(a=>a.length));
+  items=per.map((a,i)=>({k:"m"+(i+1),lab:MES[i],c:a.length,h:a.length/mx,fill:avg(a),on:st.mes===i+1,aria:`${MESL[i]}: ${a.length} filmes`}));
+  leg="Altura: filmes por mês · parte turquesa: sua nota média. Toque num mês para filtrar.";
+ }else{
+  const cnt=[...Array(11)].map((_,i)=>rated.filter(f=>(i<10?f.n>=i&&f.n<i+1:f.n===10)).length);
+  const mx=Math.max(1,...cnt);
+  items=cnt.map((c,i)=>({k:"n"+i,lab:String(i),c,h:c/mx,fill:null,on:false,aria:`nota ${i}: ${c} filmes`}));
+  leg=`Quantos filmes de ${st.ano} receberam cada nota (este ano não tem meses).`;
+ }
+ $("bars").innerHTML=items.map(it=>`<button class="bar" data-k="${it.k}" aria-pressed="${it.on}" aria-label="${esc(it.aria)}"><em>${it.c||""}</em><span class="c" style="height:${Math.max(it.h*100,2)}%"><i style="height:${it.fill==null?(it.k[0]==="n"?100:0):it.fill*10}%"></i></span><small>${esc(it.lab)}</small></button>`).join("");
+ $("legend").textContent=leg;
+ $("ano").innerHTML=`<option value="">Todos os anos</option>`+ys.map(y=>`<option${String(y)===st.ano?" selected":""}>${y}</option>`).join("");
+ const gs=new Map();films.forEach(f=>gnames(f).forEach(g=>gs.set(g,(gs.get(g)||0)+1)));
+ $("gen").innerHTML=[...gs.entries()].sort((a,b)=>b[1]-a[1]).map(([g,c])=>`<button class="chip" data-g="${esc(g)}" aria-pressed="${st.gen.has(g)}">${esc(g)} <span class="small">${c}</span></button>`).join("")||`<span class="small">Os gêneros aparecem depois que os pôsteres forem buscados.</span>`;
+ renderNote();
+}
+function renderNote(){
+ let h="";
+ if(keys.t&&done<total)h=`Buscando pôsteres e gêneros: <b>${done}</b> de ${total}<div class="prog"><i style="width:${total?done/total*100:0}%"></i></div>`;
+ if(omdbBlocked)h+=`<div>O OMDb chegou ao limite de hoje (1.000 consultas). As notas que faltam voltam a ser buscadas amanhã.</div>`;
+ $("note").innerHTML=h;
+}
+
+/* ---------- lista ---------- */
+function card(f){
+ const m=M(f)||{},o=O(f)||{},n=f.n!=null;
+ const poster=m.p?`<img src="${IMG}w342${esc(m.p)}" alt="" loading="lazy">`:`<span class="ph">${esc(f.t)}</span>`;
+ const sc=[o.imdb!=null?`<span class="s i">IMDb ${fmt(o.imdb)}</span>`:"",o.rt!=null?`<span class="s r">RT ${o.rt}%</span>`:"",m.vc>20?`<span class="s t">TMDB ${fmt(m.v)}</span>`:""].join("");
+ return `<button class="tk" data-id="${esc(fid(f))}"><span class="ps">${poster}<span class="me" style="background:${col(f.n)}">${n?esc(fmt(f.n)):"–"}</span></span><span class="b"><h3>${esc(f.t)}</h3><span class="m">${f.m?MES[f.m-1]+"/":""}${f.a}${(m.yr||f.y)?" · lançado em "+esc(m.yr||f.y):""}</span><span class="sc">${sc}</span></span></button>`;
+}
+let cur=[];
+function renderList(reset){
+ if(reset)shown=60;
+ cur=sorted(filtered());
+ $("count").textContent=`${cur.length} de ${films.length} · média ${fmt(avg(cur))}`;
+ if(!films.length){$("list").innerHTML="";return}
+ if(!cur.length){$("list").innerHTML=`<p class="empty">Nenhum filme com esses filtros.</p>`;return}
+ $("list").innerHTML=`<div class="grid">${cur.slice(0,shown).map(card).join("")}</div>`;
+ observeCards();
+}
+let rt=null;const soon=()=>{clearTimeout(rt);rt=setTimeout(()=>{renderTop();renderList(false)},700)};
+function render(){renderTop();renderList(true)}
+
+const sentObs=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&shown<cur.length){shown+=60;renderList(false)}},{rootMargin:"600px"});
+sentObs.observe($("sent"));
+const cardObs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){cardObs.unobserve(e.target);const f=films.find(x=>fid(x)===e.target.dataset.id);if(f)wantOmdb(f)}})},{rootMargin:"200px"});
+function observeCards(){if(!keys.o||omdbBlocked)return;document.querySelectorAll(".tk").forEach(el=>cardObs.observe(el))}
+
+/* ---------- TMDB ---------- */
+async function tm(path,params={}){
+ const u=new URL("https://api.themoviedb.org/3"+path);u.searchParams.set("language","pt-BR");
+ const bearer=keys.t.length>60;
+ if(!bearer)u.searchParams.set("api_key",keys.t);
+ for(const[k,v]of Object.entries(params))if(v!=null&&v!=="")u.searchParams.set(k,v);
+ const r=await fetch(u,{headers:bearer?{Authorization:"Bearer "+keys.t}:{}});
+ if(r.status===401)throw new Error("chave");
+ if(r.status===429){await new Promise(s=>setTimeout(s,1500));return tm(path,params)}
+ if(!r.ok)throw new Error("http "+r.status);
+ return r.json();
+}
+const pack=x=>({id:x.id,t:x.title,ot:x.original_title,yr:x.release_date?+x.release_date.slice(0,4):null,p:x.poster_path,g:x.genre_ids||(x.genres||[]).map(g=>g.id),v:x.vote_average,vc:x.vote_count});
+function best(res,f,qq){
+ const nq=norm(qq),nt=norm(f.t);
+ let top=null,score=-1e9;
+ res.slice(0,10).forEach((x,i)=>{
+  const yr=x.release_date?+x.release_date.slice(0,4):null;let s=-i*0.6+Math.min(x.vote_count||0,5000)/2500;
+  if(norm(x.title)===nq||norm(x.original_title)===nq||norm(x.title)===nt)s+=3;
+  if(f.y&&yr){if(yr===f.y)s+=4;else if(Math.abs(yr-f.y)<=1)s+=2}
+  if(!f.y&&yr){if(yr<=f.a)s+=2;else s-=3}
+  if(s>score){score=s;top=x}
+ });
+ return top;
+}
+async function match(f){
+ const fix=LS.get("fxfix:"+fid(f))||f.tmdb;
+ if(fix){const x=await tm("/movie/"+fix);return pack(x)}
+ const tries=[[f.q||f.t,f.y],[f.q||f.t,null]];if(f.q)tries.push([f.t,null]);
+ for(const[qq,y]of tries){
+  const r=await tm("/search/movie",{query:qq,year:y||"",include_adult:"false"});
+  if(r.results&&r.results.length){const b=best(r.results,f,qq);if(b)return pack(b)}
+ }
+ return {nf:1};
+}
+async function loadGenres(){
+ if(Object.keys(genresMap).length)return;
+ const r=await tm("/genre/movie/list");genresMap={};(r.genres||[]).forEach(g=>genresMap[g.id]=g.name);LS.set("fx-genres",genresMap);
+}
+async function enrich(){
+ if(!keys.t)return;
+ try{await loadGenres()}catch(e){if(e.message==="chave"){$("note").textContent="A chave do TMDB não funcionou. Confira em Configurar.";return}}
+ const todo=films.filter(f=>{const c=LS.get(ckey(f));if(c){meta[fid(f)]=c;return false}return true});
+ total=films.length;done=total-todo.length;renderNote();
+ let i=0;
+ const worker=async()=>{while(i<todo.length){const f=todo[i++];try{const m=await match(f);meta[fid(f)]=m;LS.set(ckey(f),m)}catch(e){if(e.message==="chave"){i=todo.length;$("note").textContent="A chave do TMDB não funcionou. Confira em Configurar."}}done++;if(done%10===0||done===total){renderNote();soon()}}};
+ await Promise.all([worker(),worker(),worker(),worker()]);
+ render();
+}
+
+/* ---------- OMDb ---------- */
+Object.keys(localStorage).forEach(k=>{if(k.startsWith("fxo:"))omdb[k.slice(4)]=LS.get(k)});
+const oq=[];let oRunning=0;
+function wantOmdb(f){const m=M(f);if(!keys.o||omdbBlocked||!m||!m.id||omdb[m.id]||oq.includes(m.id))return;oq.push(m.id);pumpO()}
+async function pumpO(){
+ while(oRunning<2&&oq.length&&!omdbBlocked){
+  const id=oq.shift();oRunning++;
+  (async()=>{try{
+   const ex=await tm("/movie/"+id+"/external_ids");let res={};
+   if(ex.imdb_id){
+    const r=await fetch(`https://www.omdbapi.com/?i=${encodeURIComponent(ex.imdb_id)}&apikey=${encodeURIComponent(keys.o)}`);const j=await r.json();
+    if(j.Response==="False"&&/limit/i.test(j.Error||"")){omdbBlocked=true;renderNote();return}
+    if(j.Response==="False"&&/key/i.test(j.Error||"")){omdbBlocked=true;$("note").textContent="A chave do OMDb não funcionou. Confira em Configurar.";return}
+    const rt=(j.Ratings||[]).find(x=>x.Source==="Rotten Tomatoes");
+    res={iid:ex.imdb_id,imdb:j.imdbRating&&j.imdbRating!=="N/A"?parseFloat(j.imdbRating):null,rt:rt?parseInt(rt.Value):null};
+   }
+   omdb[id]=res;LS.set("fxo:"+id,res);soon();
+  }catch(e){}finally{oRunning--;pumpO()}})();
+ }
+}
+
+/* ---------- detalhe e correção ---------- */
+function openDet(f){
+ const m=M(f)||{},o=O(f)||{};
+ const g=gnames(f);
+ $("detBody").innerHTML=`<div class="det"><div>${m.p?`<img src="${IMG}w342${esc(m.p)}" alt="">`:`<div class="ps"><span class="ph">${esc(f.t)}</span></div>`}</div><div>
+ <h2>${esc(f.t)}</h2>${m.t&&norm(m.t)!==norm(f.t)?`<p class="kv">No TMDB: <b>${esc(m.t)}</b></p>`:""}${m.ot&&norm(m.ot)!==norm(m.t)?`<p class="kv">Original: <b>${esc(m.ot)}</b></p>`:""}
+ <p class="kv">Minha nota: <b>${f.n!=null?fmt(f.n):"sem nota"}</b></p>
+ <p class="kv">Vi em: <b>${f.m?MESL[f.m-1]+" de ":""}${f.a}</b></p>
+ ${m.yr||f.y?`<p class="kv">Lançamento: <b>${esc(m.yr||f.y)}</b></p>`:""}
+ ${g.length?`<p class="kv">Gêneros: <b>${esc(g.join(", "))}</b></p>`:""}
+ <p class="kv">${o.imdb!=null?`IMDb <b>${fmt(o.imdb)}</b> · `:""}${o.rt!=null?`Rotten <b>${o.rt}%</b> · `:""}${m.vc?`TMDB <b>${fmt(m.v)}</b>`:""}</p>
+ <p class="kv">${m.id?`<a href="https://www.themoviedb.org/movie/${encodeURIComponent(m.id)}" target="_blank" rel="noopener">TMDB</a>`:""}${o.iid&&/^tt\d+$/.test(o.iid)?` · <a href="https://www.imdb.com/title/${o.iid}/" target="_blank" rel="noopener">IMDb</a>`:""}</p>
+ </div></div>
+ ${keys.t?`<div style="margin-top:14px"><p class="small">${m.nf?"Não encontrei este filme automaticamente.":"Pôster ou filme errado?"} Busque o certo:</p>
+ <div class="frow" style="margin:0"><input class="inp" id="fixQ" value="${esc(f.q||f.t)}" aria-label="Buscar filme"><button class="btn" id="fixGo">Buscar</button></div>
+ <div class="res" id="fixRes"></div></div>`:""}
+ <div class="acts"><button class="btn ghost" id="detClose">Fechar</button></div>`;
+ $("det").showModal();
+ $("detClose").onclick=()=>$("det").close();
+ if(keys.t){
+  const go=async()=>{const q=$("fixQ").value.trim();if(!q)return;$("fixRes").innerHTML=`<p class="small">Buscando…</p>`;
+   try{const r=await tm("/search/movie",{query:q});const rs=(r.results||[]).slice(0,8);
+    $("fixRes").innerHTML=rs.length?rs.map(x=>`<button class="ri" data-tid="${esc(x.id)}">${x.poster_path?`<img src="${IMG}w92${esc(x.poster_path)}" alt="">`:`<span class="ph"></span>`}<span><b>${esc(x.title)}</b><br><span class="small">${esc((x.release_date||"").slice(0,4))} · ${esc(x.original_title)}</span></span></button>`).join(""):`<p class="small">Nada encontrado. Tente o título em inglês.</p>`;
+   }catch(e){$("fixRes").innerHTML=`<p class="small">Não deu para buscar agora.</p>`}};
+  $("fixGo").onclick=go;$("fixQ").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}};
+  $("fixRes").onclick=async e=>{const b=e.target.closest(".ri");if(!b)return;const tid=+b.dataset.tid;
+   LS.del(ckey(f));LS.set("fxfix:"+fid(f),tid);
+   try{const mm=await match(f);meta[fid(f)]=mm;LS.set(ckey(f),mm);render();openDet(f);
+    $("detBody").insertAdjacentHTML("beforeend",`<p class="small">Corrigido neste navegador. Para valer em todo lugar, no <code>filmes.json</code> acrescente <code>"tmdb": ${tid}</code> à linha de “${esc(f.t)}” (ano ${f.a}).</p>`);
+   }catch(err){}};
+ }
+}
+
+/* ---------- eventos ---------- */
+$("q").addEventListener("input",e=>{st.q=e.target.value;renderList(true)});
+$("ano").addEventListener("change",e=>{st.ano=e.target.value;st.mes=0;render()});
+$("sort").value=st.sort;
+$("sort").addEventListener("change",e=>{st.sort=e.target.value;savePref();renderList(true)});
+$("rated").addEventListener("change",e=>{st.rated=e.target.value;renderList(true)});
+const rng=()=>{let a=+$("min").value,b=+$("max").value;if(a>b)[a,b]=[b,a];st.min=a;st.max=b;$("minV").textContent=fmt(a);$("maxV").textContent=fmt(b);renderList(true)};
+$("min").addEventListener("input",rng);$("max").addEventListener("input",rng);
+$("bars").addEventListener("click",e=>{const b=e.target.closest(".bar");if(!b)return;const k=b.dataset.k;
+ if(k[0]==="y"){st.ano=k.slice(1);st.mes=0;render()}
+ else if(k[0]==="m"){const m=+k.slice(1);st.mes=st.mes===m?0:m;render()}
+ else{const n=+k.slice(1);st.min=n;st.max=n===10?10:n+0.5;$("min").value=st.min;$("max").value=st.max;$("minV").textContent=fmt(st.min);$("maxV").textContent=fmt(st.max);renderList(true)}});
+$("gen").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const g=b.dataset.g;st.gen.has(g)?st.gen.delete(g):st.gen.add(g);render()});
+$("clear").addEventListener("click",()=>{Object.assign(st,{q:"",mes:0,min:0,max:10,rated:""});st.gen.clear();$("q").value="";$("min").value=0;$("max").value=10;$("rated").value="";$("minV").textContent="0";$("maxV").textContent="10";render()});
+$("tgl").addEventListener("click",()=>{const o=$("filters").classList.toggle("open");$("tgl").setAttribute("aria-expanded",o);$("tgl").textContent=o?"Menos filtros":"Mais filtros"});
+$("list").addEventListener("click",e=>{const b=e.target.closest(".tk");if(!b)return;const f=films.find(x=>fid(x)===b.dataset.id);if(f)openDet(f)});
+const openCfg=()=>{$("kT").value=keys.t;$("kO").value=keys.o;$("cfgMsg").textContent="";$("cfg").showModal()};
+$("cfgBtn").addEventListener("click",openCfg);$("welcomeBtn").addEventListener("click",openCfg);
+$("cfgClose").addEventListener("click",()=>$("cfg").close());
+$("cfgForm").addEventListener("submit",e=>{e.preventDefault();keys.t=$("kT").value.trim();keys.o=$("kO").value.trim();LS.set("fx-kt",keys.t);LS.set("fx-ko",keys.o);omdbBlocked=false;$("cfg").close();$("welcome").hidden=!!keys.t;enrich();observeCards()});
+$("cfgClear").addEventListener("click",()=>{Object.keys(localStorage).forEach(k=>{if(/^fx(m|o|fix):|^fx-genres/.test(k))LS.del(k)});meta={};omdb={};genresMap={};$("cfgMsg").textContent="Dados apagados. Salve para buscar tudo de novo.";render()});
+$("cfgAll").addEventListener("click",()=>{if(!keys.o){$("cfgMsg").textContent="Coloque a chave do OMDb primeiro.";return}films.forEach(wantOmdb);$("cfgMsg").textContent=`Buscando notas de ${oq.length} filmes em segundo plano.`});
+
+/* ---------- início ---------- */
+fetch("filmes.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+ films=d.filter(f=>f&&f.t&&f.a&&f.o);
+ films.forEach(f=>{const c=LS.get(ckey(f));if(c)meta[fid(f)]=c});
+ $("welcome").hidden=!!keys.t;
+ render();enrich();
+}).catch(()=>{$("subt").textContent="Não consegui abrir o filmes.json. Ele precisa estar na mesma pasta que esta página.";});
+}
+</script>
+</body>
+</html>
