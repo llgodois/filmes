@@ -5,7 +5,8 @@ import fs from "node:fs";
 const KEY = process.env.MDBLIST_KEY;
 if (!KEY) { console.error("Falta o segredo MDBLIST_KEY."); process.exit(1); }
 const LIMIT = +(process.env.LB_LIMIT || 900);   // abaixo das 1.000 chamadas/dia do plano grátis
-const MAX_AGE = 7;                              // dias: o MDBList permite guardar por até 7
+const MAX_AGE = 7;
+const DEADLINE = Date.now() + 15 * 60e3;          // para e salva depois de 15 minutos                              // dias: o MDBList permite guardar por até 7
 
 const FILE = "filmes.json";
 const films = JSON.parse(fs.readFileSync(FILE, "utf8"));
@@ -27,7 +28,9 @@ async function get(id) {
     `https://mdblist.com/api/?apikey=${KEY}&tm=${id}&m=movie`,
   ];
   for (const u of urls) {
-    const r = await fetch(u);
+    let r;
+    try { r = await fetch(u, { signal: AbortSignal.timeout(15000) }); }
+    catch (e) { console.log(`Sem resposta para ${id}, pulando.`); continue; }
     if (r.status === 429) throw new Error("limite");
     if (r.status === 401 || r.status === 403) throw new Error("chave");
     if (!r.ok) continue;
@@ -46,7 +49,9 @@ async function get(id) {
 }
 
 let n = 0, hit = 0;
+console.log(`Filmes para consultar hoje: ${todo.length}`);
 for (const [id, group] of todo) {
+  if (Date.now() > DEADLINE) { console.log("Tempo esgotado, salvando o que já foi buscado."); break; }
   try {
     const sObj = await get(id);
     const l = sObj && sObj.letterboxd;
@@ -56,6 +61,7 @@ for (const [id, group] of todo) {
       f.lb = v != null ? Math.round(v * 100) / 100 : null; f.lbd = today;
     }
     n++; if (v != null) hit++;
+    if (n % 50 === 0) console.log(`${n} de ${todo.length}…`);
   } catch (e) {
     console.log(e.message === "chave" ? "O MDBList recusou a chave." : "Limite do dia atingido.");
     break;
