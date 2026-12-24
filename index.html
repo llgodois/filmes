@@ -121,7 +121,18 @@ main{max-width:1240px;margin:0 auto;padding:16px max(5vw,16px) 64px}
 .tk .m{font-size:12px;color:var(--mute);margin-top:3px}
 .sc{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .s{font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--soft);white-space:nowrap}
-.s.i{background:#f5c518;color:#000}.s.r{background:#fa320a;color:#fff}
+.rs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:8px}
+.rc{border-top:3px solid var(--c);background:var(--soft);border-radius:6px;padding:3px 2px 4px;text-align:center;line-height:1.15;min-width:0}
+.rc small{display:block;font-size:9.5px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc b{font-size:13px;font-variant-numeric:tabular-nums}
+.rl{margin:14px 0 6px;padding:10px 12px;background:var(--soft);border-radius:12px}
+.rr{display:grid;grid-template-columns:minmax(0,9.5em) 1fr 3.2em;align-items:center;gap:10px;font-size:13px;padding:4px 0}
+.rr span:first-child{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rr .bar{display:block;height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.rr .bar i{display:block;height:100%;border-radius:inherit}
+.rr b{text-align:right;font-variant-numeric:tabular-nums}
+.rr.me2{border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:4px}
+.rr.me2 span:first-child{color:var(--ink);font-weight:700}.rr.me2 b{font-size:16px}
 .empty{padding:40px 0;text-align:center;color:var(--mute)}
 .sent{height:1px}
 .welcome{background:var(--soft);border-radius:14px;padding:16px 18px;margin-bottom:16px}
@@ -284,6 +295,12 @@ const dkey=f=>f.a*100000+(f.m||0)*1000+f.o;
 const viewsOf=f=>{const k=gk(f);return films.filter(x=>gk(x)===k).sort((x,y)=>dkey(x)-dkey(y))};
 let VC=new Map();
 const uniq=a=>new Set(a.map(gk)).size;
+const SRC=[["imdb","IMDb","IMDb","#f5c518",v=>fmt(v)],["tomatoes","Rotten (crítica)","RT","#fa320a",v=>Math.round(v)+"%"],["popcorn","Rotten (público)","Público","#f9a03f",v=>Math.round(v)+"%"],["metacritic","Metacritic","Meta","#54a72a",v=>Math.round(v)],["letterboxd","Letterboxd","LB","#40bcf4",v=>fmt(v)],["trakt","Trakt","Trakt","#ed2224",v=>Math.round(v)+"%"],["tmdb","TMDB","TMDB","#01b4e4",v=>v>10?Math.round(v)+"%":fmt(v)]];
+function rats(f){const s=f.s||{},o=O(f)||{},m=M(f)||{};
+ const fb={imdb:o.imdb!=null?[o.imdb,o.imdb*10]:null,tomatoes:o.rt!=null?[o.rt,o.rt]:null,letterboxd:f.lb!=null?[f.lb,f.lb*20]:null,tmdb:m.vc?[m.v,m.v*10]:null};
+ return SRC.map(([k,l,sh,c,fm])=>{const x=s[k]||fb[k];if(!x)return null;let[v,sc]=x;if(v==null&&sc==null)return null;if(v==null)v=sc;if(sc==null)sc=v<=10?v*10:v;return{k,l,sh,c,txt:fm(v),sc:Math.max(0,Math.min(100,sc))}}).filter(Boolean)}
+const imdbOf=f=>{const x=(f.s||{}).imdb;return x&&x[0]!=null?x[0]:(O(f)||{}).imdb};
+const rtOf=f=>{const x=(f.s||{}).tomatoes;return x&&x[0]!=null?x[0]:(O(f)||{}).rt};
 const avg=a=>{const v=a.filter(f=>typeof f.n==="number");return v.length?v.reduce((s,f)=>s+f.n,0)/v.length:null};
 const gnames=f=>{const m=M(f);return m&&m.g?m.g.map(id=>genresMap[id]).filter(Boolean):[]};
 const lanc=f=>(M(f)||{}).yr||f.y||null;
@@ -299,14 +316,14 @@ function filtered(skip){
   if(st.mes&&f.m!==st.mes)return false;
   if(st.rated==="0"&&f.n!=null)return false;
   if(st.rated!=="0"&&(st.min>0||st.max<10)){if(f.n==null||f.n<st.min||f.n>st.max)return false}
-  if(st.imdb){const i=(O(f)||{}).imdb;if(i==null||i<st.imdb)return false}
+  if(st.imdb){const i=imdbOf(f);if(i==null||i<st.imdb)return false}
   if(dec){const y=lanc(f);if(!y||!dec[2](y))return false}
   if(skip!=="gen"&&st.gen.size){const g=gnames(f);const hit=[...st.gen].map(x=>g.includes(x));if(st.gmode==="all"?hit.includes(false):!hit.includes(true))return false}
   if(q){const m=M(f)||{};if(!norm(f.t+" "+(f.q||"")+" "+(m.t||"")+" "+(m.ot||"")).includes(q))return false}
   return true;
  });
 }
-function val(f,k){const o=O(f)||{};if(k==="imdb")return o.imdb;if(k==="rt")return o.rt;if(k==="lanc")return lanc(f);if(k==="n")return f.n;if(k==="diff")return f.n!=null&&o.imdb!=null?f.n-o.imdb:null}
+function val(f,k){const i=imdbOf(f);if(k==="imdb")return i;if(k==="rt")return rtOf(f);if(k==="lanc")return lanc(f);if(k==="n")return f.n;if(k==="diff")return f.n!=null&&i!=null?f.n-i:null}
 function sorted(a){
  const k=st.sort,d=f=>f.a*100000+(f.m||0)*1000+f.o;
  if(k==="data-desc")return a.slice().sort((x,y)=>d(y)-d(x));
@@ -359,7 +376,7 @@ function renderTop(){
  const ys=[...new Set(films.map(f=>f.a))].sort((a,b)=>b-a);
  const pool=st.ano?films.filter(f=>String(f.a)===st.ano):films;
  const rated=pool.filter(f=>f.n!=null);
- const imdbs=pool.map(f=>(O(f)||{}).imdb).filter(v=>v!=null);
+ const imdbs=pool.map(imdbOf).filter(v=>v!=null);
  const U=uniq(films);$("subt").textContent=st.ano?`Tudo o que assisti em ${st.ano}.`:ys.length?`${U} filmes${U<films.length?` (${films.length} sessões, contando os que revi)`:""}, de ${ys[ys.length-1]} a ${ys[0]}.`:"Nenhum filme ainda.";
  $("stats").innerHTML=[[uniq(pool),"filmes"],[fmt(avg(pool)),"minha nota média"],[rated.filter(f=>f.n>=9).length,"notas 9 ou mais"],[imdbs.length?fmt(imdbs.reduce((s,v)=>s+v,0)/imdbs.length):"–","média IMDb"]].map(([b,s])=>`<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
  let items,leg;
@@ -391,8 +408,9 @@ function renderNote(){
 function card(f){
  const m=M(f)||{},o=O(f)||{},n=f.n!=null;
  const poster=m.p?`<img src="${IMG}w342${esc(m.p)}" alt="" loading="lazy">`:`<span class="ph">${esc(f.t)}</span>`;
- const sc=(o.imdb!=null?`<span class="s i">IMDb ${fmt(o.imdb)}</span>`:"")+(o.rt!=null?`<span class="s r">RT ${o.rt}%</span>`:"");
- return `<button class="tk" data-id="${esc(fid(f))}"><span class="ps">${poster}<span class="me" style="background:${col(f.n)}">${n?esc(fmt(f.n)):"–"}</span></span><span class="b"><h3>${esc(f.t)}</h3><span class="m">${f.m?MES[f.m-1]+"/":""}${f.a}${lanc(f)?" · "+esc(lanc(f)):""}${(VC.get(gk(f))||1)>1?` · <b class="vx">vi ${VC.get(gk(f))}×</b>`:""}</span><span class="sc">${sc}</span></span></button>`;
+ const rs=rats(f),pri=["imdb","tomatoes","letterboxd","metacritic","tmdb"],top=pri.map(k=>rs.find(r=>r.k===k)).filter(Boolean).slice(0,3);
+ const sc=top.length?`<span class="rs">${top.map(r=>`<span class="rc" style="--c:${r.c}"><small>${r.sh}</small><b>${esc(r.txt)}</b></span>`).join("")}</span>`:"";
+ return `<button class="tk" data-id="${esc(fid(f))}"><span class="ps">${poster}<span class="me" style="background:${col(f.n)}">${n?esc(fmt(f.n)):"–"}</span></span><span class="b"><h3>${esc(f.t)}</h3><span class="m">${f.m?MES[f.m-1]+"/":""}${f.a}${lanc(f)?" · "+esc(lanc(f)):""}${(VC.get(gk(f))||1)>1?` · <b class="vx">vi ${VC.get(gk(f))}×</b>`:""}</span>${sc}</span></button>`;
 }
 let cur=[];
 function renderList(reset){
@@ -597,9 +615,11 @@ function openDet(f){
   return `<p class="kv">Vi <b>${v.length} vezes</b>:</p><ul class="vw">${v.map(x=>`<li>${x.m?MESL[x.m-1]+" de ":""}${x.a} · nota <b>${x.n!=null?fmt(x.n):"–"}</b></li>`).join("")}</ul>`})()}
  ${lanc(f)?`<p class="kv">Lançamento: <b>${esc(lanc(f))}</b></p>`:""}
  ${g.length?`<p class="kv">Gêneros: <b>${esc(g.join(", "))}</b></p>`:""}
- <p class="kv">${o.imdb!=null?`IMDb <b>${fmt(o.imdb)}</b> · `:""}${o.rt!=null?`Rotten <b>${o.rt}%</b> · `:""}${m.vc?`TMDB <b>${fmt(m.v)}</b>`:""}</p>
+
  <p class="kv">${m.id?`<a href="https://www.themoviedb.org/movie/${encodeURIComponent(m.id)}" target="_blank" rel="noopener">TMDB</a>`:""}${o.iid&&/^tt\d+$/.test(o.iid)?` · <a href="https://www.imdb.com/title/${o.iid}/" target="_blank" rel="noopener">IMDb</a>`:""}</p>
  </div></div>
+ ${(()=>{const rs=rats(f);const row=(l,w,c,t,me)=>`<div class="rr${me?" me2":""}"><span>${l}</span><span class="bar"><i style="width:${w}%;background:${c}"></i></span><b>${t}</b></div>`;
+  return `<div class="rl">${f.n!=null?row("Minha nota",f.n*10,col(f.n),fmt(f.n),1):""}${rs.map(r=>row(esc(r.l),r.sc,r.c,esc(r.txt))).join("")}${!rs.length?`<p class="small">As notas dos sites aparecem depois da busca.</p>`:""}</div>`})()}
  ${keys.t&&!locked()?`<details style="margin-top:12px"><summary class="small">${m.nf?"Filme não encontrado. Buscar o certo":"Pôster ou filme errado?"}</summary>
  <div class="frow" style="margin:8px 0 0"><input class="inp" id="fixQ" value="${esc(f.q||f.t)}" aria-label="Buscar filme"><button class="btn" id="fixGo">Buscar</button></div>
  <div class="res" id="fixRes"></div></details>`:""}
