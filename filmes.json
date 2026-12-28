@@ -1455,7 +1455,7 @@
 {"t":"Boiuna","n":4.5,"a":2026,"o":106,"m":12,"tmdb":1516283,"y":2025,"s":{"tmdb":[35,35]},"lb":null,"lbd":"2026-12-27"},
 {"t":"As Novas Desventuras de Cliff Booth","n":8,"a":2026,"o":107,"m":12,"tmdb":1457866,"y":2026,"s":{"imdb":[7.4,74],"metacritic":[68,68],"trakt":[76,76],"tomatoes":[78,78],"popcorn":[90,90],"tmdb":[73,73],"letterboxd":[3.6,72]},"lb":3.6,"lbd":"2026-12-27"},
 {"t":"O Aniversário","n":8,"a":2026,"o":108,"m":12,"tmdb":1126336,"y":2025,"s":{"imdb":[6.7,67],"metacritic":[57,57],"trakt":[72,72],"tomatoes":[68,68],"popcorn":[78,78],"tmdb":[69,69],"letterboxd":[3.1,62],"rogerebert":[3.5,null]},"lb":3.1,"lbd":"2026-12-27"},
-{"t":"Nirvanna the Band the Show the Movie","n":7.5,"a":2026,"o":109,"m":12,"tmdb":1154538,"y":2026},
-{"t":"O Bosque Selvagem","n":9,"a":2026,"o":110,"m":12,"tmdb":791523,"y":2026},
-{"t":"Fjord","n":null,"a":2026,"o":111,"m":12,"tmdb":1401459,"y":2026}
+{"t":"Nirvanna the Band the Show the Movie","n":7.5,"a":2026,"o":109,"m":12,"tmdb":1154538,"y":2026,"s":{"imdb":[7.6,76],"metacritic":[80,80],"trakt":[77,77],"tomatoes":[95,95],"popcorn":[95,95],"tmdb":[76,76],"letterboxd":[4.2,84],"rogerebert":[4,null]},"lb":4.2,"lbd":"2026-12-28"},
+{"t":"O Bosque Selvagem","n":9,"a":2026,"o":110,"m":12,"tmdb":791523,"y":2026,"s":{"imdb":[8.4,84],"metacritic":[87,87],"trakt":[86,86],"tomatoes":[97,97],"popcorn":[96,96],"tmdb":[82,82],"letterboxd":[4.3,86],"rogerebert":[3.5,null]},"lb":4.3,"lbd":"2026-12-28"},
+{"t":"Fjord","n":null,"a":2026,"o":111,"m":12,"tmdb":1401459,"y":2026,"s":{"imdb":[7.4,74],"metacritic":[78,78],"trakt":[74,74],"tomatoes":[91,91],"popcorn":[88,88],"tmdb":[72,72],"letterboxd":[3.7,74],"rogerebert":[3.5,null]},"lb":3.7,"lbd":"2026-12-28"}
 ]
