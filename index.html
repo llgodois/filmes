@@ -62,7 +62,7 @@ h1{margin:0;line-height:0}h1 img{width:clamp(220px,40vw,400px);height:auto;filte
  <div class="wrap">
   <div class="head">
    <div><h1><img src="logo.png" alt="Leitometro" width="900" height="486"></h1><p class="sub" id="subt">Carregando…</p></div>
-   <div class="bt"><button class="btn" id="addBtn" hidden>+ Filme</button><button class="btn ghost" id="cfgBtn" hidden>Configurar</button><button class="btn ghost" id="lockBtn" hidden>Entrar</button></div>
+   <div class="bt"><button class="btn" id="addBtn" hidden>+ Filme</button><button class="btn ghost" id="filaBtn" hidden>Fila</button><button class="btn ghost" id="cfgBtn" hidden>Configurar</button><button class="btn ghost" id="lockBtn" hidden>Entrar</button></div>
   </div>
   <div class="stats" id="stats"></div>
   <div class="bars" id="bars"></div>
@@ -250,7 +250,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
    <div class="res" id="eRes"></div>
   </div>
   <label class="fld" style="margin-top:12px">Título que aparece no site<input class="inp" id="eTit" required></label>
-  <div class="two">
+  <div class="two edt-watched">
    <label class="fld">Minha nota<select class="sel" id="eN"></select></label>
    <label class="fld">Ano que vi<input class="inp" id="eA" type="number" inputmode="numeric" min="1950" max="2100" required></label>
    <label class="fld">Mês<select class="sel" id="eM"></select></label>
@@ -282,6 +282,7 @@ const keys={t:LS.get("fx-kt")||"",o:LS.get("fx-ko")||"",gu:LS.get("fx-gu")||gues
 let omdbBlocked=false,shown=60,done=0,total=0;
 const DEF={q:"",ano:"",mes:0,gen:new Set(),gmode:"all",min:0,max:10,rated:"",imdb:0,dec:""};
 const st={...DEF,gen:new Set(),sort:(LS.get("fx-pref")||{}).sort||"data-desc"};
+let viewMode="watched";
 
 const fid=f=>f.a+"-"+f.o;
 const ckey=f=>{const fix=LS.get("fxfix:"+fid(f));return "fxm:"+(fix||f.tmdb||"")+"|"+(f.q||f.t)+"|"+(f.y||"")+"|"+f.a};
@@ -312,6 +313,7 @@ const NOTAP=[["","Todas",0,10,""],["9","9 ou mais",9,10,""],["8","8 ou mais",8,1
 function filtered(skip){
  const q=norm(st.q),dec=DECS.find(d=>d[0]===st.dec);
  return films.filter(f=>{
+  if(viewMode==="fila"?!f.w:f.w)return false;
   if(st.ano&&String(f.a)!==st.ano)return false;
   if(st.mes&&f.m!==st.mes)return false;
   if(st.rated==="0"&&f.n!=null)return false;
@@ -373,16 +375,18 @@ function renderPanel(){
 
 /* ---------- topo ---------- */
 function renderTop(){
- const ys=[...new Set(films.map(f=>f.a))].sort((a,b)=>b-a);
- const pool=st.ano?films.filter(f=>String(f.a)===st.ano):films;
+ if(viewMode==="fila"){const fq=films.filter(f=>f.w);$("subt").textContent=fq.length?`${fq.length} filme${fq.length>1?"s":""} na fila.`:"Nenhum filme na fila. Toque em + Fila para adicionar.";$("stats").innerHTML="";$("bars").innerHTML="";$("ano").innerHTML=`<option value="">Fila</option>`;renderNote();return}
+ const wf=films.filter(f=>!f.w);
+ const ys=[...new Set(wf.map(f=>f.a))].sort((a,b)=>b-a);
+ const pool=st.ano?wf.filter(f=>String(f.a)===st.ano):wf;
  const rated=pool.filter(f=>f.n!=null);
  const imdbs=pool.map(imdbOf).filter(v=>v!=null);
- const U=uniq(films);$("subt").textContent=st.ano?`Tudo o que assisti em ${st.ano}.`:ys.length?`${U} filmes${U<films.length?` (${films.length} sessões, contando os que revi)`:""}, de ${ys[ys.length-1]} a ${ys[0]}.`:"Nenhum filme ainda.";
+ const U=uniq(wf);$("subt").textContent=st.ano?`Tudo o que assisti em ${st.ano}.`:ys.length?`${U} filmes${U<wf.length?` (${wf.length} sessões, contando os que revi)`:""}, de ${ys[ys.length-1]} a ${ys[0]}.`:"Nenhum filme ainda.";
  $("stats").innerHTML=[[uniq(pool),"filmes"],[fmt(avg(pool)),"minha nota média"],[rated.filter(f=>f.n>=9).length,"notas 9 ou mais"],[imdbs.length?fmt(imdbs.reduce((s,v)=>s+v,0)/imdbs.length):"–","média IMDb"]].map(([b,s])=>`<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
  let items,leg;
  if(!st.ano){
-  const asc=ys.slice().reverse(),mx=Math.max(1,...asc.map(y=>films.filter(f=>f.a===y).length));
-  items=asc.map(y=>{const a=films.filter(f=>f.a===y);return{k:"y"+y,lab:String(y),c:a.length,h:a.length/mx,fill:avg(a),on:false,aria:`${y}: ${a.length} filmes`}});
+  const asc=ys.slice().reverse(),mx=Math.max(1,...asc.map(y=>wf.filter(f=>f.a===y).length));
+  items=asc.map(y=>{const a=wf.filter(f=>f.a===y);return{k:"y"+y,lab:String(y),c:a.length,h:a.length/mx,fill:avg(a),on:false,aria:`${y}: ${a.length} filmes`}});
   leg="Altura: filmes por ano · amarelo: sua nota média. Toque num ano para filtrar.";
  }else if(pool.some(f=>f.m)){
   const per=MES.map((m,i)=>pool.filter(f=>f.m===i+1)),mx=Math.max(1,...per.map(a=>a.length));
@@ -410,12 +414,14 @@ function card(f){
  const poster=m.p?`<img src="${IMG}w342${esc(m.p)}" alt="" loading="lazy">`:`<span class="ph">${esc(f.t)}</span>`;
  const rs=rats(f),pri=["imdb","tomatoes","letterboxd","metacritic","tmdb"],top=pri.map(k=>rs.find(r=>r.k===k)).filter(Boolean).slice(0,3);
  const sc=top.length?`<span class="rs">${top.map(r=>`<span class="rc" style="--c:${r.c}"><small>${r.sh}</small><b>${esc(r.txt)}</b></span>`).join("")}</span>`:"";
- return `<button class="tk" data-id="${esc(fid(f))}"><span class="ps">${poster}<span class="me" style="background:${col(f.n)}">${n?esc(fmt(f.n)):"–"}</span></span><span class="b"><h3>${esc(f.t)}</h3><span class="m">${f.m?MES[f.m-1]+"/":""}${f.a}${lanc(f)?" · "+esc(lanc(f)):""}${(VC.get(gk(f))||1)>1?` · <b class="vx">vi ${VC.get(gk(f))}×</b>`:""}</span>${sc}</span></button>`;
+ const badge=f.w?`<span class="me" style="background:#4a6fa5;font-size:16px">🎬</span>`:`<span class="me" style="background:${col(f.n)}">${n?esc(fmt(f.n)):"–"}</span>`;
+ const info=f.w?"Na fila":((f.m?MES[f.m-1]+"/":"")+f.a);
+ return `<button class="tk" data-id="${esc(fid(f))}"><span class="ps">${poster}${badge}</span><span class="b"><h3>${esc(f.t)}</h3><span class="m">${info}${lanc(f)?" · "+esc(lanc(f)):""}${!f.w&&(VC.get(gk(f))||1)>1?` · <b class="vx">vi ${VC.get(gk(f))}×</b>`:""}</span>${sc}</span></button>`;
 }
 let cur=[];
 function renderList(reset){
  if(reset)shown=60;
- VC=new Map();films.forEach(f=>{const k=gk(f);VC.set(k,(VC.get(k)||0)+1)});
+ VC=new Map();films.filter(f=>!f.w).forEach(f=>{const k=gk(f);VC.set(k,(VC.get(k)||0)+1)});
  const all=sorted(filtered()),seen=new Set();
  cur=all.filter(f=>{const k=gk(f);if(seen.has(k))return false;seen.add(k);return true});
  const c=$("count");if(c)c.textContent=`${cur.length} filmes · média ${fmt(avg(all))}`;
@@ -517,8 +523,11 @@ const locked=()=>!!remote.senha&&LS.get("fx-unlock")!==remote.senha;
 function gate(){
  const L=locked();
  $("lockBtn").hidden=!L;$("cfgBtn").hidden=L;$("addBtn").hidden=L||!canEdit();
+ $("filaBtn").hidden=L;
  $("welcomeBtn").hidden=L;
+ updateFilaBtn();
 }
+function updateFilaBtn(){const n=films.filter(f=>f.w).length;$("filaBtn").textContent=viewMode==="fila"?"Assistidos":(n?"Fila ("+n+")":"Fila")}
 $("lockBtn").addEventListener("click",()=>{$("lockPw").value="";$("lockErr").textContent="";$("lock").showModal();$("lockPw").focus()});
 $("lockCancel").addEventListener("click",()=>$("lock").close());
 $("lockForm").addEventListener("submit",async e=>{e.preventDefault();
@@ -538,20 +547,28 @@ async function ghSave(mut,msg){
  throw new Error("conflito");
 }
 const ghErr=e=>e.message==="token"?"O GitHub recusou o token. Confira usuário, repositório e permissão (Contents: Read and write).":e.message==="conflito"?"O arquivo mudou enquanto você salvava. Tente de novo.":"Não deu para salvar no GitHub agora. Tente de novo.";
-const ok=f=>f&&f.t&&f.a&&f.o;
+const ok=f=>f&&f.t&&f.o&&(f.w||f.a);
 
 /* ---------- editar / adicionar ---------- */
-let edit=null,pick=null;
+let edit=null,pick=null,edtMode="add";
 $("eN").innerHTML=`<option value="">Sem nota</option>`+[...Array(21)].map((_,i)=>`<option value="${i/2}">${fmt(i/2)}</option>`).join("");
 $("eM").innerHTML=`<option value="">—</option>`+MESL.map((m,i)=>`<option value="${i+1}">${m}</option>`).join("");
-function openEdit(f){
+function openEdit(f,mode){
  edit=f||null;pick=null;$("eErr").textContent="";
- $("edtT").textContent=f?"Editar filme":"Adicionar filme";
- $("edtPick").hidden=!!f;$("eRes").innerHTML="";$("eQ").value="";
+ edtMode=mode||(f?"edit":"add");
+ const isFila=edtMode==="addFila";
+ const isWatch=edtMode==="watch";
+ $("edtT").textContent=isWatch?"Já assisti":isFila?"Adicionar à fila":f?"Editar filme":"Adicionar filme";
+ $("edtPick").hidden=!!f&&!isWatch;$("eRes").innerHTML="";$("eQ").value="";
+ if(isWatch)$("edtPick").hidden=true;
  const now=new Date();
- $("eTit").value=f?f.t:"";$("eN").value=f&&f.n!=null?String(f.n):"";
- $("eA").value=f?f.a:now.getFullYear();$("eM").value=f?(f.m||""):String(now.getMonth()+1);
- $("eDel").hidden=!f;$("eDel").textContent="Excluir";delete $("eDel").dataset.sure;
+ const hideWatched=isFila;
+ document.querySelectorAll(".edt-watched").forEach(el=>el.hidden=hideWatched);
+ $("eTit").value=f?f.t:"";$("eN").value=isWatch?"":f&&f.n!=null?String(f.n):"";
+ $("eA").value=isWatch?now.getFullYear():f?f.a:now.getFullYear();
+ $("eM").value=isWatch?String(now.getMonth()+1):f?(f.m||""):String(now.getMonth()+1);
+ if(isFila){$("eA").removeAttribute("required")}else{$("eA").setAttribute("required","")}
+ $("eDel").hidden=!f||isWatch;$("eDel").textContent="Excluir";delete $("eDel").dataset.sure;
  if($("det").open)$("det").close();
  $("edt").showModal();if(!f)$("eQ").focus();
 }
@@ -571,16 +588,24 @@ $("eCancel").onclick=()=>$("edt").close();
 $("edtForm").addEventListener("submit",async e=>{
  e.preventDefault();
  if(!canEdit()){$("eErr").textContent="Configure o token do GitHub primeiro (em Configurar).";return}
- const t=$("eTit").value.trim(),a=parseInt($("eA").value,10),m=$("eM").value?+$("eM").value:null,nv=$("eN").value,n=nv===""?null:+nv;
+ const t=$("eTit").value.trim(),a=parseInt($("eA").value,10)||0,m=$("eM").value?+$("eM").value:null,nv=$("eN").value,n=nv===""?null:+nv;
  if(!t){$("eErr").textContent="Escreva o título.";return}
- if(!a){$("eErr").textContent="Informe o ano em que viu.";return}
+ if(edtMode!=="addFila"&&!a){$("eErr").textContent="Informe o ano em que viu.";return}
  $("eSave").disabled=true;$("eErr").textContent="Salvando no GitHub…";
  const was=edit?{a:edit.a,o:edit.o}:null;let newId=null;
  try{
   await ghSave(data=>{
    const d=data.slice();
    const nextO=y=>Math.max(0,...d.filter(f=>f.a===y).map(f=>f.o||0))+1;
-   if(was){
+   if(edtMode==="addFila"){
+    const f={t,w:1,a:0,o:nextO(0)};
+    if(pick){f.tmdb=pick.id;if(pick.release_date)f.y=+pick.release_date.slice(0,4)}
+    d.push(f);newId=fid(f);
+   }else if(edtMode==="watch"){
+    const i=d.findIndex(f=>f.a===was.a&&f.o===was.o&&f.w);if(i<0)throw new Error("sumiu");
+    const f={...d[i],t,n,a,o:nextO(a)};if(m)f.m=m;else delete f.m;delete f.w;
+    d[i]=f;newId=fid(f);
+   }else if(was){
     const i=d.findIndex(f=>f.a===was.a&&f.o===was.o);if(i<0)throw new Error("sumiu");
     const f={...d[i],t,n};if(m)f.m=m;else delete f.m;
     if(a!==f.a){f.a=a;f.o=nextO(a)}
@@ -591,10 +616,11 @@ $("edtForm").addEventListener("submit",async e=>{
     d.push(f);newId=fid(f);
    }
    return d;
-  },was?`Editar: ${t}`:`Adicionar: ${t}`);
+  },edtMode==="addFila"?`Fila: ${t}`:edtMode==="watch"?`Assistido: ${t}`:was?`Editar: ${t}`:`Adicionar: ${t}`);
   if(was&&newId!==was.a+"-"+was.o){const old=LS.get("fxfix:"+was.a+"-"+was.o);if(old)LS.set("fxfix:"+newId,old)}
   $("edt").close();render();enrich();
-  const f=films.find(x=>fid(x)===newId);if(f&&!was)setTimeout(()=>openDet(f),400);
+  const f=films.find(x=>fid(x)===newId);if(f&&!was&&edtMode!=="watch")setTimeout(()=>openDet(f),400);
+  if(edtMode==="watch"||edtMode==="addFila")updateFilaBtn();
  }catch(err){$("eErr").textContent=err.message==="sumiu"?"Não achei este filme no arquivo. Recarregue a página.":ghErr(err)}
  finally{$("eSave").disabled=false}
 });
@@ -611,7 +637,7 @@ function openDet(f){
  const m=M(f)||{},o=O(f)||{},g=gnames(f);
  $("detBody").innerHTML=`<div class="det"><div>${m.p?`<img src="${IMG}w342${esc(m.p)}" alt="">`:`<div class="ps"><span class="ph">${esc(f.t)}</span></div>`}</div><div>
  <h2>${esc(f.t)}</h2>${m.ot&&norm(m.ot)!==norm(f.t)?`<p class="kv">Original: <b>${esc(m.ot)}</b></p>`:""}
- ${(()=>{const v=viewsOf(f);if(v.length<2)return `<p class="kv">Minha nota: <b>${f.n!=null?fmt(f.n):"sem nota"}</b></p>\n <p class="kv">Vi em: <b>${f.m?MESL[f.m-1]+" de ":""}${f.a}</b></p>`;
+ ${f.w?`<p class="kv" style="color:#6ec1e4">🎬 Na fila</p>`:(()=>{const v=viewsOf(f);if(v.length<2)return `<p class="kv">Minha nota: <b>${f.n!=null?fmt(f.n):"sem nota"}</b></p>\n <p class="kv">Vi em: <b>${f.m?MESL[f.m-1]+" de ":""}${f.a}</b></p>`;
   return `<p class="kv">Vi <b>${v.length} vezes</b>:</p><ul class="vw">${v.map(x=>`<li>${x.m?MESL[x.m-1]+" de ":""}${x.a} · nota <b>${x.n!=null?fmt(x.n):"–"}</b></li>`).join("")}</ul>`})()}
  ${lanc(f)?`<p class="kv">Lançamento: <b>${esc(lanc(f))}</b></p>`:""}
  ${g.length?`<p class="kv">Gêneros: <b>${esc(g.join(", "))}</b></p>`:""}
@@ -623,10 +649,12 @@ function openDet(f){
  ${keys.t&&!locked()?`<details style="margin-top:12px"><summary class="small">${m.nf?"Filme não encontrado. Buscar o certo":"Pôster ou filme errado?"}</summary>
  <div class="frow" style="margin:8px 0 0"><input class="inp" id="fixQ" value="${esc(f.q||f.t)}" aria-label="Buscar filme"><button class="btn" id="fixGo">Buscar</button></div>
  <div class="res" id="fixRes"></div></details>`:""}
- <div class="acts">${canEdit()&&!locked()?`<button class="btn ghost" id="detEdit" style="margin-right:auto">Editar nota e dados</button>`:""}<button class="btn ghost" id="detClose">Fechar</button></div>`;
+ <div class="acts">${f.w&&canEdit()&&!locked()?`<button class="btn" id="detWatch" style="margin-right:8px">Já assisti</button><button class="btn ghost" id="detRmFila">Remover da fila</button>`:canEdit()&&!locked()?`<button class="btn ghost" id="detEdit" style="margin-right:auto">Editar nota e dados</button>`:""}<button class="btn ghost" id="detClose">Fechar</button></div>`;
  $("det").showModal();
  $("detClose").onclick=()=>$("det").close();
  if($("detEdit"))$("detEdit").onclick=()=>openEdit(f);
+ if($("detWatch"))$("detWatch").onclick=()=>openEdit(f,"watch");
+ if($("detRmFila"))$("detRmFila").onclick=async()=>{if(!confirm("Remover da fila?"))return;try{await ghSave(d=>d.filter(x=>!(x.a===f.a&&x.o===f.o&&x.w)),"Remover da fila: "+f.t);films=films.filter(x=>x!==f);render();$("det").close()}catch(err){alert(ghErr(err))}};
  if(!keys.t||locked())return;
  const go=async()=>{const q=$("fixQ").value.trim();if(!q)return;$("fixRes").innerHTML=`<p class="small">Buscando…</p>`;
   try{const r=await tm("/search/movie",{query:q});const rs=(r.results||[]).slice(0,8);
@@ -664,7 +692,8 @@ $("fMes").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)r
 $("fMode").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.gmode=b.dataset.v;upd()});
 $("fGen").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const g=b.dataset.g;st.gen.has(g)?st.gen.delete(g):st.gen.add(g);upd()});
 $("list").addEventListener("click",e=>{const b=e.target.closest(".tk");if(!b)return;const f=films.find(x=>fid(x)===b.dataset.id);if(f)openDet(f)});
-$("addBtn").addEventListener("click",()=>openEdit(null));
+$("addBtn").addEventListener("click",()=>openEdit(null,viewMode==="fila"?"addFila":"add"));
+$("filaBtn").addEventListener("click",()=>{viewMode=viewMode==="fila"?"watched":"fila";updateFilaBtn();$("addBtn").textContent=viewMode==="fila"?"+ Fila":"+ Filme";render()});
 const openCfg=()=>{if(locked())return;$("kT").value=keys.t;$("kO").value=keys.o;$("gU").value=keys.gu;$("gR").value=keys.gr;$("gT").value=keys.gt;$("pw").value="";$("pwLab").textContent=remote.senha?"Trocar a senha":"Criar senha para acessar Configurar e + Filme";$("logout").hidden=!remote.senha;$("cfgMsg").textContent="";$("cfg").showModal()};
 $("logout").addEventListener("click",()=>{LS.del("fx-unlock");$("cfg").close();gate();});
 $("cfgBtn").addEventListener("click",openCfg);$("welcomeBtn").addEventListener("click",openCfg);
