@@ -614,6 +614,9 @@ $("edtForm").addEventListener("submit",async e=>{
     const f={t,n,a,o:nextO(a)};if(m)f.m=m;
     if(pick){f.tmdb=pick.id;if(pick.release_date)f.y=+pick.release_date.slice(0,4)}
     d.push(f);newId=fid(f);
+    // remove from fila if same tmdb or same normalized title
+    const tid=pick?pick.id:null;const nt=norm(t);
+    for(let j=d.length-2;j>=0;j--){if(!d[j].w)continue;if((tid&&d[j].tmdb===tid)||norm(d[j].t)===nt){d.splice(j,1)}}
    }
    return d;
   },edtMode==="addFila"?`Fila: ${t}`:edtMode==="watch"?`Assistido: ${t}`:was?`Editar: ${t}`:`Adicionar: ${t}`);
