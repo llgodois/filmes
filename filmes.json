@@ -1459,7 +1459,7 @@
 {"t":"O Bosque Selvagem","n":9,"a":2026,"o":110,"m":12,"tmdb":791523,"y":2026,"s":{"imdb":[8.4,84],"metacritic":[87,87],"trakt":[86,86],"tomatoes":[97,97],"popcorn":[96,96],"tmdb":[82,82],"letterboxd":[4.3,86],"rogerebert":[3.5,null]},"lb":4.3,"lbd":"2026-12-28"},
 {"t":"Fjord","n":7,"a":2026,"o":111,"m":12,"tmdb":1401459,"y":2026,"s":{"imdb":[7.4,74],"metacritic":[78,78],"trakt":[74,74],"tomatoes":[91,91],"popcorn":[88,88],"tmdb":[72,72],"letterboxd":[3.7,74],"rogerebert":[3.5,null]},"lb":3.7,"lbd":"2026-12-28"},
 {"t":"Club Kid","n":8.5,"a":2026,"o":112,"m":12,"tmdb":1585239,"y":2026},
-{"t":"O Sentido da Vida","n":null,"a":0,"o":56,"tmdb":1476614,"y":2026,"w":1},
+{"t":"O Sentido da Vida","n":7.5,"a":2026,"o":113,"tmdb":1476614,"y":2026,"m":12},
 {"t":"A Bola Preta","w":1,"a":0,"o":1,"tmdb":1422041,"y":2026},
 {"t":"Possible Love","w":1,"a":0,"o":2},
 {"t":"Once Upon a Time in Harlem","w":1,"a":0,"o":3},
